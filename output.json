@@ -1,5 +1,5 @@
 {
- "timestamp": "2026-11-26 17:28:34",
+ "timestamp": "2026-12-11 13:06:05",
  "comparisons": [
 {
      "scale_mode": "bilinear",
@@ -36,5 +36,42 @@
          "thickness": 0.460934,
          "corners": 0.75693,
          "average": 0.734406
+  }
+}
+{
+     "scale_mode": "bilinear",
+         "metrics": {
+         "palette": 0.115942,
+         "transparency": 1,
+         "diagonals": 0.600458,
+         "intersections": 0.333333,
+         "thickness": 0.275031,
+         "corners": 0.91791,
+         "average": 0.540446
+  }
+}
+,
+{
+     "scale_mode": "nearest",
+         "metrics": {
+         "palette": 1,
+         "transparency": 1,
+         "diagonals": 0.526827,
+         "intersections": 0.498431,
+         "thickness": 0.215108,
+         "corners": 0.915778,
+         "average": 0.692691
+  }
+}
+{
+     "scale_mode": "mmpx",
+         "metrics": {
+         "palette": 0.917286,
+         "transparency": 1,
+         "diagonals": 0.724683,
+         "intersections": 0.546601,
+         "thickness": 0.433576,
+         "corners": 0.810235,
+         "average": 0.73873
   }
 }

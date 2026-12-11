@@ -1,4 +1,5 @@
 thirdparty
+*.png
 
 # Created by https://www.toptal.com/developers/gitignore/api/clion,c,c++,cmake,visualstudio
 # Edit at https://www.toptal.com/developers/gitignore?templates=clion,c,c++,cmake,visualstudio

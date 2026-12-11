@@ -350,12 +350,14 @@ SDL_Surface* image_to_surface(Image &img) {
             const Pixel& p = img.pixels[idx];
             Uint8 alpha = (p.c.a <= 1.0f && p.c.a > 0.0f) ? (Uint8)(p.c.a * 255.0f) : (Uint8)p.c.a;
             if (p.c.a == 0.0f) alpha = 0;
-            //przetwarzanmie struktury color na format ktory mozna zapakowac do sdl_surafce
-            Uint32 packed_color = ((Uint32)(unsigned char)p.c.r << 24) |
-                              ((Uint32)(unsigned char)p.c.g << 16) |
-                              ((Uint32)(unsigned char)p.c.b << 8)  |
-                              (Uint32)alpha;
-            dst_pixels[y * pitch_pixels + x] = packed_color;
+
+            dst_pixels[y * pitch_pixels + x] = SDL_MapSurfaceRGBA(
+                surface,
+                (Uint8)p.c.r,
+                (Uint8)p.c.g,
+                (Uint8)p.c.b,
+                alpha
+            );
         }
     }
 

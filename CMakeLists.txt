@@ -23,6 +23,13 @@ add_library(imgui STATIC
         ${IMGUI_DIR}/backends/imgui_impl_sdlrenderer3.cpp
 )
 
+set(FILEDIALOG_DIR thirdparty/imgui-filedialog/ImGuiFileDialog)
+add_library(ImGuiFileDialog STATIC
+        ${FILEDIALOG_DIR}/ImGuiFileDialog.cpp
+)
+target_include_directories(ImGuiFileDialog PUBLIC ${FILEDIALOG_DIR})
+target_link_libraries(ImGuiFileDialog PUBLIC imgui)
+
 target_include_directories(imgui PUBLIC
         ${IMGUI_DIR}
         ${IMGUI_DIR}/backends
@@ -34,4 +41,4 @@ add_executable(mmpx
         main.cpp
 )
 
-target_link_libraries(mmpx PRIVATE SDL3::SDL3 imgui)
+target_link_libraries(mmpx PRIVATE SDL3::SDL3 imgui ImGuiFileDialog)
