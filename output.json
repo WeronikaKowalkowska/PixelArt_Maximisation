@@ -1,5 +1,5 @@
 {
- "timestamp": "2026-12-14 17:42:54",
+ "timestamp": "2026-12-14 20:59:08",
  "comparisons": [
 {
      "scale_mode": "bilinear",
@@ -8,9 +8,9 @@
          "transparency": 1,
          "diagonals": 0.600458,
          "intersections": 0.333333,
-         "thickness": 0.231637,
+         "thickness": 0.140063,
          "corners": 0.726013,
-         "average": 0.50123
+         "average": 0.485968
   }
 }
 ,
@@ -21,9 +21,9 @@
          "transparency": 1,
          "diagonals": 0.526827,
          "intersections": 0.498431,
-         "thickness": 0.217554,
+         "thickness": 0.466427,
          "corners": 0.82516,
-         "average": 0.677995
+         "average": 0.719474
   }
 }
 {
@@ -33,8 +33,8 @@
          "transparency": 1,
          "diagonals": 0.724683,
          "intersections": 0.546601,
-         "thickness": 0.460934,
+         "thickness": 0.668395,
          "corners": 0.813433,
-         "average": 0.743823
+         "average": 0.7784
   }
 }

@@ -8,8 +8,8 @@
 
 
 void find_dots_original(Image img,std::vector<Dot> &dots) {
-    for (int x=0;x<img.width;x++) {
-        for (int y=0;y<img.height;y++) {
+    for (int x=1;x<img.width-1;x++) {
+        for (int y=1;y<img.height-1;y++) {
             Pixel p = img.pixels[y*img.width+x];
             Pixel matrix[3][3];
             get_matrix(matrix, img, x, y);
@@ -35,19 +35,22 @@ void find_dots_original(Image img,std::vector<Dot> &dots) {
 }
 
 void find_dots_scaled(Image img,std::vector<Dot> &dots, int scale) {
-for (int x=0;x<img.width;x++) {
-    for (int y=0;y<img.height;y++) {
+for (int x=1;x<img.width-1;x++) {
+    for (int y=1;y<img.height-1;y++) {
         Pixel p = img.pixels[y*img.width+x];
         bool is_dot = true;
-        for (int i=0;i<scale;i++) {
-            if (p.c!=img.pixels[y*img.width+x+i].c) {
-                is_dot = false;
-            }
-        }
-        if (is_dot) {
-            for (int i=0;i<scale;i++) {
-                if (p.c!=img.pixels[(y+1)*img.width+int(x+scale/2)].c) {
+        for (int dy = -1; dy <= scale && is_dot; dy++) {
+            for (int dx = -1; dx <= scale; dx++) {
+                bool inside = (dx >= 0 && dx < scale && dy >= 0 && dy < scale);
+                bool same_color = (img.pixels[(y + dy) * img.width + (x + dx)].c == p.c);
+
+                if (inside && !same_color) {
                     is_dot = false;
+                    break;
+                }
+                if (!inside && same_color) {
+                    is_dot = false;
+                    break;
                 }
             }
         }
@@ -91,9 +94,6 @@ float count_thickness_rate(Image original, Image scaled, int img_scales) {
     count_line_thickness(original, original_lines);
     count_line_thickness(scaled, scaled_lines);
 
-
-
-
     //float ratio = (float)scaled_lines.size() / (float)(original_lines.size());
     float total_orig_pixels = 0, total_scaled_pixels = 0;
 
@@ -103,6 +103,22 @@ float count_thickness_rate(Image original, Image scaled, int img_scales) {
 
     float expected_pixels = total_orig_pixels * img_scales; //tyle pikseli w liniach oczekuje od skalowanego
     float pixel_score =  std::abs(expected_pixels - total_scaled_pixels) / expected_pixels; //wylicz stopien bledu na podstawie srednich dlugosci
+
+    std::vector<Dot> original_dots;
+    std::vector<Dot> scaled_dots;
+    find_dots_original(original, original_dots);
+    find_dots_scaled(scaled, scaled_dots,img_scales);
+    float dots_score = 0.0f;
+    if (!original_dots.empty()) {
+        dots_score = std::abs(static_cast<float>(original_dots.size()) - static_cast<float>(scaled_dots.size()))
+                     / static_cast<float>(original_dots.size());
+    } else if (!scaled_dots.empty()) {
+        std::cout<<"dots is zero"<<std::endl;
+        dots_score = 1.0f;
+    }
+    pixel_score += dots_score;
+    pixel_score/=2;
+
 
     return std::exp(-pixel_score);
 
