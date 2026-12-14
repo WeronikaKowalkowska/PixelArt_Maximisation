@@ -160,8 +160,8 @@ int count_scaled_concave(Image img) {
                 if (scaled_matchMask(img, matrix[0][0],x,y, scaled_concaveMasks[i])==1) {
                     count++;
                     ///debug only
-                    if (img == img_before_scaling) convex_original.push_back(img.pixels[y*img.width+(x)]);
-                    else convex_scaled.push_back(img.pixels[y*img.width+(x)]);
+                    if (img == img_before_scaling) concave_original.push_back(img.pixels[y*img.width+(x)]);
+                    else concave_scaled.push_back(img.pixels[y*img.width+(x)]);
                 }
             }
         }

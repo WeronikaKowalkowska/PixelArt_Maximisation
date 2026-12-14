@@ -173,7 +173,7 @@ bool init_window() {
 std::string filePath="";
 
 void render() {
-    float clear_color[4] = { 0.45f, 0.55f, 0.60f, 1.00f };
+    float clear_color[4] = { 0.980f, 0.823f, 0.972f, 1.00f };
 
     ImGuiIO& io = ImGui::GetIO(); (void)io;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;     // Enable Keyboard Controls
@@ -238,6 +238,8 @@ void render() {
                     if (input_img_texture) SDL_SetTextureScaleMode(input_img_texture, SDL_SCALEMODE_NEAREST);
                 }
 
+
+
                 img_before_scaling = surface_to_image(surface_before_scaling);
                 setup_surface(SDL_SCALEMODE_LINEAR);
                 img_resized = surface_to_image(surface_resized);
@@ -256,6 +258,12 @@ void render() {
 
                 }
 
+                std::cout<<"original lines: "<<original_lines.size()<<std::endl;
+                std::cout<<"original concave: "<<concave_original.size()<<"     original convex: "<<convex_original.size()<<std::endl;
+                std::cout<<"bilinear\n";
+                std::cout<<"lines: "<<scaled_lines.size()<<std::endl;
+                std::cout<<"concave: "<<concave_scaled.size()<<"     convex: "<<convex_scaled.size()<<std::endl;
+
                 setup_surface(SDL_SCALEMODE_NEAREST);
                 img_resized = surface_to_image(surface_resized);
                 setup_palette_and_lines();
@@ -273,7 +281,9 @@ void render() {
 
                 }
 
-                std::cout<<"finished nearest\n";
+                std::cout<<"nearest\n";
+                std::cout<<"lines: "<<scaled_lines.size()<<std::endl;
+                std::cout<<"concave: "<<concave_scaled.size()<<"     convex: "<<convex_scaled.size()<<std::endl;
 
                 mmpx_surface = scale_mmpx(img_scale,mmpx_img);
                 img_resized = mmpx_img;
@@ -291,6 +301,9 @@ void render() {
                     mmpx_texture = SDL_CreateTextureFromSurface(renderer, mmpx_surface);
 
                 }
+                std::cout<<"mmpx\n";
+                std::cout<<"lines: "<<scaled_lines.size()<<std::endl;
+                std::cout<<"concave: "<<concave_scaled.size()<<"     convex: "<<convex_scaled.size()<<std::endl;
                 has_results = true;
 
             }
@@ -298,6 +311,8 @@ void render() {
         if (has_results&& input_img_texture != nullptr) {
             ImGui::Image((ImTextureID)(intptr_t)input_img_texture, ImVec2(input_img_texture->w, input_img_texture->h));
         }
+        static bool enabled = false;
+        ImGui::Checkbox("Generate debug graphics for MMPX?", &enabled);
 
         ImGui::End();
         if (has_results) {
@@ -309,13 +324,13 @@ void render() {
             }
 
             if (ImGui::TreeNode("Bilinear rate:")) {
-                ImGui::Text("Palette: %.2f", bilinear_res.palette);
-                ImGui::Text("Transparency: %.2f", bilinear_res.alpha);
-                ImGui::Text("Diagonals: %.2f", bilinear_res.diagonals);
-                ImGui::Text("Intersections: %.2f", bilinear_res.intersections);
-                ImGui::Text("Thickness: %.2f", bilinear_res.thickness);
-                ImGui::Text("Corners: %.2f", bilinear_res.corners);
-                ImGui::Text("Average: %.2f", bilinear_res.average);
+                ImGui::Text("Palette: %.6f", bilinear_res.palette);
+                ImGui::Text("Transparency: %.6f", bilinear_res.alpha);
+                ImGui::Text("Diagonals: %.6f", bilinear_res.diagonals);
+                ImGui::Text("Intersections: %.6f", bilinear_res.intersections);
+                ImGui::Text("Thickness: %.6f", bilinear_res.thickness);
+                ImGui::Text("Corners: %.6f", bilinear_res.corners);
+                ImGui::Text("Average: %.6f", bilinear_res.average);
                 ImGui::TreePop();
             }
             ImGui::EndChild();
@@ -326,13 +341,13 @@ void render() {
             }
 
             if (ImGui::TreeNode("Nearest rate:")) {
-                ImGui::Text("Palette: %.2f", nearest_res.palette);
-                ImGui::Text("Transparency: %.2f", nearest_res.alpha);
-                ImGui::Text("Diagonals: %.2f", nearest_res.diagonals);
-                ImGui::Text("Intersections: %.2f", nearest_res.intersections);
-                ImGui::Text("Thickness: %.2f", nearest_res.thickness);
-                ImGui::Text("Corners: %.2f", nearest_res.corners);
-                ImGui::Text("Average: %.2f", nearest_res.average);
+                ImGui::Text("Palette: %.6f", nearest_res.palette);
+                ImGui::Text("Transparency: %.6f", nearest_res.alpha);
+                ImGui::Text("Diagonals: %.6f", nearest_res.diagonals);
+                ImGui::Text("Intersections: %.6f", nearest_res.intersections);
+                ImGui::Text("Thickness: %.6f", nearest_res.thickness);
+                ImGui::Text("Corners: %.6f", nearest_res.corners);
+                ImGui::Text("Average: %.6f", nearest_res.average);
                 ImGui::TreePop();
             }
 
@@ -344,14 +359,23 @@ void render() {
             }
 
             if (ImGui::TreeNode("MMPX rate:")) {
-                ImGui::Text("Palette: %.2f", mmpx_res.palette);
-                ImGui::Text("Transparency: %.2f", mmpx_res.alpha);
-                ImGui::Text("Diagonals: %.2f", mmpx_res.diagonals);
-                ImGui::Text("Intersections: %.2f", mmpx_res.intersections);
-                ImGui::Text("Thickness: %.2f", mmpx_res.thickness);
-                ImGui::Text("Corners: %.2f", mmpx_res.corners);
-                ImGui::Text("Average: %.2f", mmpx_res.average);
+                ImGui::Text("Palette: %.6f", mmpx_res.palette);
+                ImGui::Text("Transparency: %.6f", mmpx_res.alpha);
+                ImGui::Text("Diagonals: %.6f", mmpx_res.diagonals);
+                ImGui::Text("Intersections: %.6f", mmpx_res.intersections);
+                ImGui::Text("Thickness: %.6f", mmpx_res.thickness);
+                ImGui::Text("Corners: %.6f", mmpx_res.corners);
+                ImGui::Text("Average: %.6f", mmpx_res.average);
                 ImGui::TreePop();
+            }
+
+            if (enabled) {
+                debug_lines(img_before_scaling, original_lines,"lines_original.png");
+                debug_lines(img_resized, scaled_lines,"lines_resized.png");
+                debug_corners(img_before_scaling, convex_original, concave_original, "corners_original.png");
+                debug_corners(img_resized, convex_scaled, concave_scaled, "corners_resized.png");
+                debug_intersections(img_before_scaling, intersections_original, "intersections_original.png");
+                debug_intersections(img_resized, intersections_scaled, "intersections_scaled.png");
             }
 
             ImGui::EndChild();
@@ -394,20 +418,6 @@ int main(int argc, char* argv[]) {
 
     outputFile << "{\n"; outputFile << " \"timestamp\": \"" << get_current_timestamp() << "\",\n"; outputFile << " \"comparisons\": [\n";
 
-   //  debug_lines(img_before_scaling, original_lines,"lines_original.png");
-   //  debug_lines(img_resized, scaled_lines,"lines_resized.png");
-   // // logFile<<"lines before scaling: "<<original_lines.size()<<"\n";
-   //  //logFile<<"lines after scaling: "<<scaled_lines.size()<<"\n";
-   //  debug_corners(img_before_scaling, convex_original, concave_original, "corners_original.png");
-   //  debug_corners(img_resized, convex_scaled, concave_scaled, "corners_resized.png");
-   //  //logFile<<"corners before scaling: convex: "<<convex_original.size()<<" concave: "<<concave_original.size()<<"\n";
-   //  //logFile<<"corners after scaling: convex: "<<convex_scaled.size()<<" concave: "<< concave_original.size()<<"\n";
-   //  debug_intersections(img_before_scaling, intersections_original, "intersections_original.png");
-   //  debug_intersections(img_resized, intersections_scaled, "intersections_scaled.png");
-   //  //logFile<<"intersections before scaling: "<<intersections_original.size()<<"\n";
-   //  //logFile<<"intersections after scaling: "<<intersections_scaled.size()<<"\n";
-   //
-   //  logFile<<"\n\n lines before scaling: "<<original_lines.size()<<", lines after scaling: "<<scaled_lines.size()<<"\n";
 
     init_window();
     render();
