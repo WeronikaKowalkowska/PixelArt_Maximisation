@@ -67,6 +67,14 @@ struct Line {
     int endY;
 };
 
+struct Dot {
+    int x;
+    int y;
+    color c;
+    int size_x;
+    int size_y;
+};
+
 struct MetricsResult {
     float palette;
     float alpha;
@@ -77,54 +85,72 @@ struct MetricsResult {
     float average;
 };
 
-struct Dot {
-    int x;
-    int y;
-    color c;
-    int size_x;
-    int size_y;
+struct AlgorithmResult {
+    std::string name;
+    SDL_Texture *texture = nullptr;
+    SDL_Surface *surface = nullptr;
+    Image original_image;
+    Image scaled_image;
+    MetricsResult metrics;
+
+    std::vector<color> original_palette;
+    std::vector<color> new_palette;
+    float p_rate = 1;
+    int p_difference = 0;
+
+    std::vector<float> original_alphas;
+    std::vector<float> new_alphas;
+
+    std::vector<Line> original_lines;
+    std::vector<Line> scaled_lines;
+
+    std::vector<Dot> original_dots;
+    std::vector<Dot> scaled_dots;
+
+    std::vector<Pixel> concave_original;
+    std::vector<Pixel> convex_original;
+    std::vector<Pixel> concave_scaled;
+    std::vector<Pixel> convex_scaled;
+    std::vector<Pixel> intersections_original;
+    std::vector<Pixel> intersections_scaled;
 };
 
 extern std::ofstream logFile;
 extern std::ofstream outputFile;
 
+
+std::ofstream logFile;
+std::ofstream outputFile;
+SDL_Renderer* renderer = nullptr;
+int img_scale = 2;
+bool has_results = false;
+SDL_Texture* input_img_texture = nullptr;
+// SDL_Texture* bilinear_texture = nullptr;
+// MetricsResult bilinear_res;
+// SDL_Texture* nearest_texture = nullptr;
+// MetricsResult nearest_res;
+// SDL_Texture* mmpx_texture = nullptr;
+// MetricsResult mmpx_res;
+
+
+// AlgorithmResult bilinear_result;
+// AlgorithmResult nearest_result;
+// AlgorithmResult mmpx_result;
+
+
 SDL_Surface* surface_before_scaling = NULL;
-SDL_Surface* surface_resized = NULL;
+// SDL_Surface* surface_resized = NULL;
 SDL_Surface* mmpx_surface = NULL;
 
 bool window_done = false;
 SDL_Window *window;
 
 Image img_before_scaling;
-Image img_resized;
+// Image img_resized;
 Image mmpx_img;
 
-std::vector<color> original_palette;
-std::vector<color> new_palette;
-
-std::vector<float> original_alphas;
-std::vector<float> new_alphas;
-
-std::vector<Line> original_lines;
-std::vector<Line> scaled_lines;
-
-std::vector<Dot> original_dots;
-std::vector<Dot> scaled_dots;
 
 
-///debug only
-
-std::vector<Pixel> concave_original;
-std::vector<Pixel> convex_original;
-std::vector<Pixel> concave_scaled;
-std::vector<Pixel> convex_scaled;
-std::vector<Pixel> intersections_original;
-std::vector<Pixel> intersections_scaled;
-
-///
-
-float p_rate = 1;
-int p_difference = 0;
 
 //od gornego lewego rogu w dol
 static float directions_down[3][2] =
@@ -262,37 +288,8 @@ const int scaled_concaveMasks[4][6][6] = {
 };
 
 
-MetricsResult res;
+//MetricsResult res;
 
-SDL_Surface* image_to_surface(Image &img) {
-    SDL_Surface* surface = SDL_CreateSurface(img.width, img.height, SDL_PIXELFORMAT_ABGR8888);
-    if (!surface) {
-        SDL_Log("Błąd tworzenia powierzchni SDL: %s", SDL_GetError());
-        return nullptr;
-    }
 
-    Uint32* dst_pixels = (Uint32*)surface->pixels; //wskaznik do bufora pixeli sdl_surface, uint32 bo pixel w strukturze sdl jest tego typu
-    int pitch_pixels = surface->pitch / 4; // szerokosc wiersza w bajtach - dzielimy przez 4, bo Uint32 ma 4 bajty
-
-    for (int y = 0; y < img.height; ++y) {
-        for (int x = 0; x < img.width; ++x) {
-            int idx = y * img.width + x;
-            if (idx >= img.pixels.size()) continue;
-            const Pixel& p = img.pixels[idx];
-            Uint8 alpha = (p.c.a <= 1.0f && p.c.a > 0.0f) ? (Uint8)(p.c.a * 255.0f) : (Uint8)p.c.a;
-            if (p.c.a == 0.0f) alpha = 0;
-
-            dst_pixels[y * pitch_pixels + x] = SDL_MapSurfaceRGBA(
-                surface,
-                (Uint8)p.c.r,
-                (Uint8)p.c.g,
-                (Uint8)p.c.b,
-                alpha
-            );
-        }
-    }
-
-    return surface;
-}
 
 #endif //MMPX_GLOBAL_H

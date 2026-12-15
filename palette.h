@@ -17,27 +17,27 @@ std::map<color, int> get_color_counts(const Image& img) {
 }
 
 //obie palety są sortowane rosnąco według r, g i b
-float check_same_size(std::vector<color> original_palette, std::vector<color> new_palette) {
+float check_same_size(std::vector<color> original_palette, std::vector<color> new_palette, AlgorithmResult& result) {
     std::sort(original_palette.begin(), original_palette.end());
     std::sort(new_palette.begin(), new_palette.end());
     if (new_palette.size()==original_palette.size()) {
         for (int i=0; i<new_palette.size(); i++) {
             //sprawdź zawartość nowej palety i oblicz różnicę
             if (!check_same_color(original_palette[i], new_palette[i])) {
-                p_difference++;
+                result.p_difference++;
                 break;
                 }
         }
         // oblicz proporcję różniących się kolorów w stosunku do całej liczby kolorów
         int s = new_palette.size();
-        p_difference = s - p_difference; // tyle kolorów jest takie samo
-        p_rate /= p_difference;
-        return p_rate;
+        result.p_difference = s - result.p_difference; // tyle kolorów jest takie samo
+        result.p_rate /= result.p_difference;
+        return result.p_rate;
     }
     else return 0.0f;
 }
 
-float check_different_size(std::vector<color> original_palette, std::vector<color> new_palette) {
+float check_different_size(std::vector<color> original_palette, std::vector<color> new_palette, AlgorithmResult& result) {
         //sprawdź czy powiększenie doało nowe kolory (blur)
         if (new_palette.size()>original_palette.size()) {
             // policz ile kolorów zostało dodanych
@@ -55,15 +55,15 @@ float check_different_size(std::vector<color> original_palette, std::vector<colo
                 }
             }
             if (filtered_pal.size() == original_palette.size()) {
-                return check_same_size(original_palette, filtered_pal);
+                return check_same_size(original_palette, filtered_pal, result);
             } else {
                 return static_cast<float>(original_palette.size()) / static_cast<float>(new_palette.size());
             }
         }
         //powiększenie zmniejszyło liczbę kolorów - wszystkie nie zostały wykorzystane i jakość obrazu jest zmniejszona
         else {
-            p_rate = 0;
-            return p_rate;
+            result.p_rate = 0;
+            return result.p_rate;
         }
 
 }
@@ -84,10 +84,10 @@ std::vector<int> check_color_encounters(std::vector<color> palette, Image img){
     return encounters;
 }
 
-float check_palette(Image original_image, Image scaled_image, int scale) {
+float check_palette(Image original_image, Image scaled_image, int scale, AlgorithmResult& result) {
 
-    if (new_palette.size()!=original_palette.size()) {
-        return check_different_size(original_palette, new_palette);
+    if (result.new_palette.size()!=result.original_palette.size()) {
+        return check_different_size(result.original_palette, result.new_palette, result);
     }
 
     std::map<color,int> original_encounters = get_color_counts(original_image);
@@ -117,7 +117,7 @@ float check_palette(Image original_image, Image scaled_image, int scale) {
 
     //float total_proportion_rate = temp_proportion_rate / static_cast<float>(color_count); -> dzielenie przez color count jest wewnatrz check same size i chcemy uniknac dzielenia przez kwadrat dolor count
 
-    float base_palette_rate = check_same_size(original_palette, new_palette);
+    float base_palette_rate = check_same_size(result.original_palette, result.new_palette, result);
 
     return base_palette_rate * temp_proportion_rate;
 

@@ -206,4 +206,96 @@ static void count_diagonal_lines(Image img, std::vector<Line> &lines)
     }
 }
 
+SDL_Surface* image_to_surface(Image &img) {
+    SDL_Surface* surface = SDL_CreateSurface(img.width, img.height, SDL_PIXELFORMAT_ABGR8888);
+    if (!surface) {
+        SDL_Log("Błąd tworzenia powierzchni SDL: %s", SDL_GetError());
+        return nullptr;
+    }
+
+    Uint32* dst_pixels = (Uint32*)surface->pixels; //wskaznik do bufora pixeli sdl_surface, uint32 bo pixel w strukturze sdl jest tego typu
+    int pitch_pixels = surface->pitch / 4; // szerokosc wiersza w bajtach - dzielimy przez 4, bo Uint32 ma 4 bajty
+
+    for (int y = 0; y < img.height; ++y) {
+        for (int x = 0; x < img.width; ++x) {
+            int idx = y * img.width + x;
+            if (idx >= img.pixels.size()) continue;
+            const Pixel& p = img.pixels[idx];
+            Uint8 alpha = (p.c.a <= 1.0f && p.c.a > 0.0f) ? (Uint8)(p.c.a * 255.0f) : (Uint8)p.c.a;
+            if (p.c.a == 0.0f) alpha = 0;
+
+            dst_pixels[y * pitch_pixels + x] = SDL_MapSurfaceRGBA(
+                surface,
+                (Uint8)p.c.r,
+                (Uint8)p.c.g,
+                (Uint8)p.c.b,
+                alpha
+            );
+        }
+    }
+
+    return surface;
+}
+
+
+Image surface_to_image(SDL_Surface *surf) {
+    Image img;
+    img.width = surf->w;
+    img.height = surf->h;
+
+    img.pixels.resize(img.width * img.height); //zapewnienie rozmiaru na korzystanie z mmpx
+
+    SDL_LockSurface(surf);
+
+    for(int y = 0; y < img.height; y++) {
+        for(int x = 0; x < img.width; x++) {
+            const SDL_Color c = getPixelColor(surf, x, y);
+            const color p_color = {+c.r, +c.g, +c.b, (float)c.a};
+            Pixel p = {x, y, p_color};
+            img.pixels[y * img.width + x] = p;
+        }
+    }
+
+    SDL_UnlockSurface(surf);
+
+    return img;
+}
+
+// void setup_surface(SDL_ScaleMode scale_mode, AlgorithmResult result) {
+//     logFile<<scale_mode<<"\n";
+//     // if (surface_resized != NULL) {
+//     //     SDL_DestroySurface(surface_resized);
+//     // }
+//
+//     SDL_Surface *surface_resized = SDL_ScaleSurface(
+//         SDL_ConvertSurface(surface_before_scaling, SDL_PIXELFORMAT_RGBA32), //zapewnia zeby nie ignorowac flagi linear
+//         surface_before_scaling->w * img_scale,
+//         surface_before_scaling->h * img_scale,
+//         scale_mode
+//     );
+//
+//     //Image img_bilinear = surface_to_image(surface_resized);
+// }
+
+void setup_palette_and_lines(AlgorithmResult &result) {
+    // original_lines.clear();
+    // scaled_lines.clear();
+    // original_palette.clear();
+    // new_palette.clear();
+    // concave_original.clear();
+    // convex_original.clear();
+    // concave_scaled.clear();
+    // convex_scaled.clear();
+    // p_rate = 1;
+    // p_difference = 0;
+
+    result.original_palette = getImagePalette(img_before_scaling);
+    result.new_palette = getImagePalette(result.scaled_image);
+
+    count_diagonal_lines(img_before_scaling, result.original_lines);
+    count_diagonal_lines(result.scaled_image, result.scaled_lines);
+}
+
+
+
 #endif

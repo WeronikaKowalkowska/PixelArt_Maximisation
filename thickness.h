@@ -89,17 +89,17 @@ void count_line_thickness(Image img,std::vector<Line> &lines) {
     }
 
 
-float count_thickness_rate(Image original, Image scaled, int img_scales) {
+float count_thickness_rate(Image original, Image scaled, int img_scales, AlgorithmResult& result) {
 
-    count_line_thickness(original, original_lines);
-    count_line_thickness(scaled, scaled_lines);
+    count_line_thickness(original, result.original_lines);
+    count_line_thickness(scaled, result.scaled_lines);
 
     //float ratio = (float)scaled_lines.size() / (float)(original_lines.size());
     float total_orig_pixels = 0, total_scaled_pixels = 0;
 
     //zliczam piksele w liniach
-    for(const auto& l : original_lines) for (int i =0;i< l.thickness_x.size();i++) total_orig_pixels += l.thickness_x[i];
-    for(const auto& l : scaled_lines) for (int i =0;i< l.thickness_x.size();i++) total_scaled_pixels += l.thickness_x[i];
+    for(const auto& l : result.original_lines) for (int i =0;i< l.thickness_x.size();i++) total_orig_pixels += l.thickness_x[i];
+    for(const auto& l : result.scaled_lines) for (int i =0;i< l.thickness_x.size();i++) total_scaled_pixels += l.thickness_x[i];
 
     float expected_pixels = total_orig_pixels * img_scales; //tyle pikseli w liniach oczekuje od skalowanego
     float pixel_score =  std::abs(expected_pixels - total_scaled_pixels) / expected_pixels; //wylicz stopien bledu na podstawie srednich dlugosci

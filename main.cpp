@@ -13,6 +13,8 @@
 #include "thirdparty/imgui-filedialog/ImGuiFileDialog/ImGuiFileDialog.h"
 //#include "thirdparty/imgui-1.93.0/imgui_impl_sdl3.h"
 
+#include <future>
+
 #include "func.h"
 #include "palette.h"
 #include "alphas.h"
@@ -26,30 +28,6 @@
 #include "imgui_impl_sdlrenderer3.h"
 
 #include "mmpx.h"
-
-std::ofstream logFile;
-std::ofstream outputFile;
-SDL_Renderer* renderer = nullptr;
-int img_scale = 2;
-bool has_results = false;
-SDL_Texture* input_img_texture = nullptr;
-SDL_Texture* bilinear_texture = nullptr;
-MetricsResult bilinear_res;
-SDL_Texture* nearest_texture = nullptr;
-MetricsResult nearest_res;
-SDL_Texture* mmpx_texture = nullptr;
-MetricsResult mmpx_res;
-
-MetricsResult calculate_metrics(Image& i1, Image& i2) {
-    res.palette = check_palette(i1, i2, img_scale);
-    res.alpha = count_alphas(i1, i2);
-    res.diagonals = count_diagonals_rate(i1, i2, img_scale);
-    res.intersections = count_intersections_rate(i1, i2, img_scale);
-    res.thickness = count_thickness_rate(i1, i2, img_scale);
-    res.corners = count_corner_quality_rate(i1, i2, img_scale);
-    res.average = (res.palette + res.alpha + res.diagonals + res.intersections + res.thickness + res.corners) / 6.0f;
-    return res;
-}
 
 std::string get_current_timestamp() {
     auto now = std::chrono::system_clock::now();
@@ -74,64 +52,6 @@ void write_output(std::string scale_mode, MetricsResult& res, bool first) {
     outputFile << "         \"average\": " << res.average << "\n";
     outputFile << "  }\n";
     outputFile << "}\n";
-}
-
-Image surface_to_image(SDL_Surface *surf) {
-    Image img;
-    img.width = surf->w;
-    img.height = surf->h;
-
-    img.pixels.resize(img.width * img.height); //zapewnienie rozmiaru na korzystanie z mmpx
-
-    SDL_LockSurface(surf);
-
-    for(int y = 0; y < img.height; y++) {
-        for(int x = 0; x < img.width; x++) {
-            const SDL_Color c = getPixelColor(surf, x, y);
-            const color p_color = {+c.r, +c.g, +c.b, (float)c.a};
-            Pixel p = {x, y, p_color};
-            img.pixels[y * img.width + x] = p;
-        }
-    }
-
-    SDL_UnlockSurface(surf);
-
-    return img;
-}
-
-void setup_surface(SDL_ScaleMode scale_mode) {
-    logFile<<scale_mode<<"\n";
-    if (surface_resized != NULL) {
-        SDL_DestroySurface(surface_resized);
-    }
-
-    surface_resized = SDL_ScaleSurface(
-        SDL_ConvertSurface(surface_before_scaling, SDL_PIXELFORMAT_RGBA32), //zapewnia zeby nie ignorowac flagi linear
-        surface_before_scaling->w * img_scale,
-        surface_before_scaling->h * img_scale,
-        scale_mode
-    );
-
-    Image img_bilinear = surface_to_image(surface_resized);
-}
-
-void setup_palette_and_lines() {
-    original_lines.clear();
-    scaled_lines.clear();
-    original_palette.clear();
-    new_palette.clear();
-    concave_original.clear();
-    convex_original.clear();
-    concave_scaled.clear();
-    convex_scaled.clear();
-    p_rate = 1;
-    p_difference = 0;
-
-    original_palette = getImagePalette(img_before_scaling);
-    new_palette = getImagePalette(img_resized);
-
-    count_diagonal_lines(img_before_scaling, original_lines);
-    count_diagonal_lines(img_resized, scaled_lines);
 }
 
 bool init_window() {
@@ -171,6 +91,59 @@ bool init_window() {
 }
 
 std::string filePath="";
+static bool is_processing = false;
+static std::vector<AlgorithmResult> completed_results;
+static std::vector<std::future<AlgorithmResult>> futures;
+
+
+MetricsResult calculate_metrics(Image original_img, Image& scaled_img, AlgorithmResult& result) {
+    result.metrics.palette = check_palette(original_img, scaled_img, img_scale, result);
+    result.metrics.alpha = count_alphas(original_img, scaled_img, result);
+    result.metrics.diagonals = count_diagonals_rate(original_img, scaled_img, img_scale, result);
+    result.metrics.intersections = count_intersections_rate(original_img, scaled_img, img_scale, result);
+    result.metrics.thickness = count_thickness_rate(original_img, scaled_img, img_scale, result);
+    result.metrics.corners = count_corner_quality_rate(original_img, scaled_img, img_scale, result);
+    result.metrics.average = (result.metrics.palette + result.metrics.alpha + result.metrics.diagonals + result.metrics.intersections + result.metrics.thickness + result.metrics.corners) / 6.0f;
+    return result.metrics;
+}
+
+AlgorithmResult process_algorithm(
+    const std::string &algorithm_name,
+    SDL_Surface* original_surface,
+    const Image &original_img,
+    int scale
+    ) {
+
+    AlgorithmResult out;
+    out.name = algorithm_name;
+
+    if (algorithm_name == "bilinear") {
+        SDL_Surface* conv = SDL_ConvertSurface(original_surface, SDL_PIXELFORMAT_RGBA32);
+        out.surface = SDL_ScaleSurface(conv, original_surface->w * scale, original_surface->h * scale, SDL_SCALEMODE_LINEAR);
+        SDL_DestroySurface(conv);
+        out.scaled_image = surface_to_image(out.surface);
+
+    } else if (algorithm_name == "nearest") {
+        SDL_Surface* conv = SDL_ConvertSurface(original_surface, SDL_PIXELFORMAT_RGBA32);
+        out.surface = SDL_ScaleSurface(conv, original_surface->w * scale, original_surface->h * scale, SDL_SCALEMODE_NEAREST);
+        SDL_DestroySurface(conv);
+        out.scaled_image = surface_to_image(out.surface);
+    } else if (algorithm_name == "mmpx") {
+        out.surface = scale_mmpx(scale, original_img);
+        if (out.surface != nullptr) {
+            out.scaled_image = surface_to_image(out.surface);
+        }
+    }
+
+    setup_palette_and_lines(out);
+
+    out.metrics = calculate_metrics(original_img, out.scaled_image, out);
+
+    write_output("bilinear", out.metrics,true);
+    SDL_SavePNG(out.surface, "bilinear.png");
+
+    return out;
+}
 
 void render() {
     float clear_color[4] = { 0.980f, 0.823f, 0.972f, 1.00f };
@@ -193,6 +166,14 @@ void render() {
         ImGui_ImplSDLRenderer3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
+
+        static float maxFrameTime = 0.0f;
+        if (ImGui::GetFrameCount() > 1) {
+            if (io.DeltaTime > maxFrameTime) {
+                maxFrameTime = io.DeltaTime;
+            }
+        }
+
         ImGui::Begin("Controls");
         if (ImGui::Button("Choose Image")) {
             IGFD::FileDialogConfig config;
@@ -219,9 +200,13 @@ void render() {
                 break;
         }
 
-        if (ImGui::Button("Process image" )) {
-            if (filePath!="") {
-                surface_before_scaling = SDL_LoadPNG( filePath.c_str() );
+        if (ImGui::Button("Process image" )&&!is_processing&&!filePath.empty()) {
+
+            for (auto& r : completed_results) if (r.surface) SDL_DestroySurface(r.surface);
+                completed_results.clear();
+            if (surface_before_scaling) SDL_DestroySurface(surface_before_scaling);
+            surface_before_scaling = SDL_LoadPNG(filePath.c_str());
+
                 if( surface_before_scaling == NULL )
                 {
                     logFile << "Unable to load image! SDL Error: " << SDL_GetError() << "\n";
@@ -235,150 +220,108 @@ void render() {
                 }
                 if (surface_before_scaling != nullptr) {
                     input_img_texture = SDL_CreateTextureFromSurface(renderer, surface_before_scaling);
-                    if (input_img_texture) SDL_SetTextureScaleMode(input_img_texture, SDL_SCALEMODE_NEAREST);
+                    //if (input_img_texture) SDL_SetTextureScaleMode(input_img_texture, SDL_SCALEMODE_NEAREST);
+
+                    img_before_scaling = surface_to_image(surface_before_scaling);
+
+                    futures.clear();
+                    futures.push_back(std::async(std::launch::async, process_algorithm, "bilinear", surface_before_scaling, img_before_scaling, img_scale));
+                    futures.push_back(std::async(std::launch::async, process_algorithm, "nearest",  surface_before_scaling, img_before_scaling, img_scale));
+                    futures.push_back(std::async(std::launch::async, process_algorithm, "mmpx",     surface_before_scaling, img_before_scaling, img_scale));
+                    is_processing = true;
+                    has_results = false;
                 }
 
-
-
-                img_before_scaling = surface_to_image(surface_before_scaling);
-                setup_surface(SDL_SCALEMODE_LINEAR);
-                img_resized = surface_to_image(surface_resized);
-                setup_palette_and_lines();
-                res = calculate_metrics(img_before_scaling, img_resized);
-                bilinear_res = res;
-                write_output("bilinear", res,true);
-                SDL_SavePNG(surface_resized, "bilinear.png");
-
-                if (bilinear_texture != nullptr) {
-                    SDL_DestroyTexture(bilinear_texture);
-                    bilinear_texture = nullptr;
-                }
-                if (surface_resized != nullptr) {
-                    bilinear_texture = SDL_CreateTextureFromSurface(renderer, surface_resized);
-
-                }
-
-                std::cout<<"original lines: "<<original_lines.size()<<std::endl;
-                std::cout<<"original concave: "<<concave_original.size()<<"     original convex: "<<convex_original.size()<<std::endl;
-                std::cout<<"bilinear\n";
-                std::cout<<"lines: "<<scaled_lines.size()<<std::endl;
-                std::cout<<"concave: "<<concave_scaled.size()<<"     convex: "<<convex_scaled.size()<<std::endl;
-
-                setup_surface(SDL_SCALEMODE_NEAREST);
-                img_resized = surface_to_image(surface_resized);
-                setup_palette_and_lines();
-                res = calculate_metrics(img_before_scaling, img_resized);
-                nearest_res = res;
-                write_output("nearest", res,false);
-                SDL_SavePNG(surface_resized, "nearest.png");
-
-                if (nearest_texture != nullptr) {
-                    SDL_DestroyTexture(nearest_texture);
-                    nearest_texture = nullptr;
-                }
-                if (surface_resized != nullptr) {
-                    nearest_texture = SDL_CreateTextureFromSurface(renderer, surface_resized);
-
-                }
-
-                std::cout<<"nearest\n";
-                std::cout<<"lines: "<<scaled_lines.size()<<std::endl;
-                std::cout<<"concave: "<<concave_scaled.size()<<"     convex: "<<convex_scaled.size()<<std::endl;
-
-                mmpx_surface = scale_mmpx(img_scale,mmpx_img);
-                img_resized = mmpx_img;
-                setup_palette_and_lines();
-                res = calculate_metrics(img_before_scaling, img_resized);
-                mmpx_res = res;
-                write_output("mmpx", res,true);
-                SDL_SavePNG(mmpx_surface, "mmpx.png");
-
-                if (mmpx_texture != nullptr) {
-                    SDL_DestroyTexture(mmpx_texture);
-                    mmpx_texture = nullptr;
-                }
-                if (mmpx_surface != nullptr) {
-                    mmpx_texture = SDL_CreateTextureFromSurface(renderer, mmpx_surface);
-
-                }
-                std::cout<<"mmpx\n";
-                std::cout<<"lines: "<<scaled_lines.size()<<std::endl;
-                std::cout<<"concave: "<<concave_scaled.size()<<"     convex: "<<convex_scaled.size()<<std::endl;
-                has_results = true;
-
-            }
         }
-        if (has_results&& input_img_texture != nullptr) {
+        if (is_processing) {
             ImGui::Image((ImTextureID)(intptr_t)input_img_texture, ImVec2(input_img_texture->w, input_img_texture->h));
+
+            int finished_count = 0;
+            for (auto& f : futures) {
+                if (f.wait_for(std::chrono::milliseconds(0)) == std::future_status::ready) {
+                    finished_count++;
+                }
+            }
+
+            float progress = static_cast<float>(finished_count) / static_cast<float>(futures.size());
+            ImGui::Text("Przetwarzanie obrazów (%d/%zu)...", finished_count, futures.size());
+
+            char overlay[32];
+            snprintf(overlay, sizeof(overlay), "%.0f%%", progress * 100.0f);
+            ImGui::ProgressBar(progress, ImVec2(-1.0f, 0.0f), overlay);
+
+            const char* spinner_frames[] = { "|", "/", "-", "\\" };
+            int frame_idx = static_cast<int>(ImGui::GetTime() * 10.0) % 4;
+            ImGui::Text("Obliczanie metryk %s", spinner_frames[frame_idx]);
+
+            if (finished_count == static_cast<int>(futures.size())) {
+                for (size_t i = 0; i < futures.size(); ++i) {
+                    AlgorithmResult res_item = futures[i].get();
+                    write_output(res_item.name, res_item.metrics, i == 0);
+
+                    SDL_Texture* tex = nullptr;
+                    if (res_item.surface) {
+                        tex = SDL_CreateTextureFromSurface(renderer, res_item.surface);
+                        if (tex && res_item.name != "bilinear") {
+                            SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_NEAREST);
+                        }
+                    }
+                    res_item.texture = tex;
+                    completed_results.push_back(std::move(res_item));
+                }
+                futures.clear();
+                is_processing = false;
+                has_results = true;
+            }
+
         }
         static bool enabled = false;
         ImGui::Checkbox("Generate debug graphics for MMPX?", &enabled);
+        ImGui::Separator();
+        ImGui::Text("Obecna klatka: %.2f ms (%.1f FPS)", io.DeltaTime * 1000.0f, io.Framerate);
+        ImGui::Text("Najdluzsza klatka: %.2f ms", maxFrameTime * 1000.0f);
 
         ImGui::End();
         if (has_results) {
             ImGui::Begin("Results");
-            float child_width = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x * 2.0f) / 3.0f;
-           ImGui::BeginChild("Bilinear", ImVec2(child_width, 0), ImGuiChildFlags_Borders);
-            if (bilinear_texture != nullptr) {
-                ImGui::Image((ImTextureID)(intptr_t)mmpx_texture, ImVec2(bilinear_texture->w, bilinear_texture->h));
-            }
+            float child_width = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x * 2.0f) / completed_results.size();
 
-            if (ImGui::TreeNode("Bilinear rate:")) {
-                ImGui::Text("Palette: %.6f", bilinear_res.palette);
-                ImGui::Text("Transparency: %.6f", bilinear_res.alpha);
-                ImGui::Text("Diagonals: %.6f", bilinear_res.diagonals);
-                ImGui::Text("Intersections: %.6f", bilinear_res.intersections);
-                ImGui::Text("Thickness: %.6f", bilinear_res.thickness);
-                ImGui::Text("Corners: %.6f", bilinear_res.corners);
-                ImGui::Text("Average: %.6f", bilinear_res.average);
-                ImGui::TreePop();
-            }
-            ImGui::EndChild();
-            ImGui::SameLine();
-            ImGui::BeginChild("Nearest", ImVec2(child_width, 0), ImGuiChildFlags_Borders);
-            if (nearest_texture != nullptr) {
-                ImGui::Image((ImTextureID)(intptr_t)mmpx_texture, ImVec2(nearest_texture->w, nearest_texture->h));
-            }
 
-            if (ImGui::TreeNode("Nearest rate:")) {
-                ImGui::Text("Palette: %.6f", nearest_res.palette);
-                ImGui::Text("Transparency: %.6f", nearest_res.alpha);
-                ImGui::Text("Diagonals: %.6f", nearest_res.diagonals);
-                ImGui::Text("Intersections: %.6f", nearest_res.intersections);
-                ImGui::Text("Thickness: %.6f", nearest_res.thickness);
-                ImGui::Text("Corners: %.6f", nearest_res.corners);
-                ImGui::Text("Average: %.6f", nearest_res.average);
-                ImGui::TreePop();
-            }
-
-            ImGui::EndChild();
-            ImGui::SameLine();
-            ImGui::BeginChild("MMPX", ImVec2(child_width, 0), ImGuiChildFlags_Borders);
-            if (mmpx_texture != nullptr) {
-                ImGui::Image((ImTextureID)(intptr_t)mmpx_texture, ImVec2(mmpx_texture->w, mmpx_texture->h));
-            }
-
-            if (ImGui::TreeNode("MMPX rate:")) {
-                ImGui::Text("Palette: %.6f", mmpx_res.palette);
-                ImGui::Text("Transparency: %.6f", mmpx_res.alpha);
-                ImGui::Text("Diagonals: %.6f", mmpx_res.diagonals);
-                ImGui::Text("Intersections: %.6f", mmpx_res.intersections);
-                ImGui::Text("Thickness: %.6f", mmpx_res.thickness);
-                ImGui::Text("Corners: %.6f", mmpx_res.corners);
-                ImGui::Text("Average: %.6f", mmpx_res.average);
-                ImGui::TreePop();
+            for (auto& res_item : completed_results) {
+                ImGui::BeginChild("Bilinear", ImVec2(child_width, 0), ImGuiChildFlags_Borders);
+                if (res_item.texture!=nullptr) {
+                    ImGui::Image((ImTextureID)(intptr_t)res_item.texture, ImVec2(res_item.texture->w, res_item.texture->h));
+                }
+                if (ImGui::TreeNode("Bilinear rate:")) {
+                    ImGui::Text("Palette: %.6f", res_item.metrics.palette);
+                    ImGui::Text("Transparency: %.6f", res_item.metrics.alpha);
+                    ImGui::Text("Diagonals: %.6f", res_item.metrics.diagonals);
+                    ImGui::Text("Intersections: %.6f", res_item.metrics.intersections);
+                    ImGui::Text("Thickness: %.6f", res_item.metrics.thickness);
+                    ImGui::Text("Corners: %.6f", res_item.metrics.corners);
+                    ImGui::Text("Average: %.6f", res_item.metrics.average);
+                    ImGui::TreePop();
+                }
+                ImGui::EndChild();
+                ImGui::SameLine();
             }
 
             if (enabled) {
-                debug_lines(img_before_scaling, original_lines,"lines_original.png");
-                debug_lines(img_resized, scaled_lines,"lines_resized.png");
-                debug_corners(img_before_scaling, convex_original, concave_original, "corners_original.png");
-                debug_corners(img_resized, convex_scaled, concave_scaled, "corners_resized.png");
-                debug_intersections(img_before_scaling, intersections_original, "intersections_original.png");
-                debug_intersections(img_resized, intersections_scaled, "intersections_scaled.png");
+
+                for (auto& res_item : completed_results) {
+                    if (res_item.name == "mmpx") {
+                        debug_lines(img_before_scaling, res_item.original_lines,"lines_original.png");
+                        debug_lines(res_item.scaled_image, res_item.scaled_lines,"lines_resized.png");
+                        debug_corners(img_before_scaling, res_item.convex_original, res_item.concave_original, "corners_original.png");
+                        debug_corners(res_item.scaled_image, res_item.convex_scaled, res_item.concave_scaled, "corners_resized.png");
+                        debug_intersections(img_before_scaling, res_item.intersections_original, "intersections_original.png");
+                        debug_intersections(res_item.scaled_image, res_item.intersections_scaled, "intersections_scaled.png");
+                        break;
+                    }
+                }
             }
 
-            ImGui::EndChild();
+           // ImGui::EndChild();
             ImGui::End();
         }
 
@@ -392,10 +335,10 @@ void render() {
 }
 
 void close_window() {
-    if (mmpx_texture) {
-        SDL_DestroyTexture(mmpx_texture);
-        mmpx_texture = nullptr;
-    }
+    // if (mmpx_texture) {
+    //     SDL_DestroyTexture(mmpx_texture);
+    //     mmpx_texture = nullptr;
+    // }
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();

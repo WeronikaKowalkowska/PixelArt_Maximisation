@@ -7,7 +7,7 @@ struct Image_lines {
     int intersecting;
 };
 
-Image_lines count_intersections(Image img) {
+Image_lines count_intersections(Image img, AlgorithmResult& result) {
     std::vector<std::vector<bool> > visitedDown(
         img.width,
         std::vector<bool>(img.height, false));
@@ -56,8 +56,8 @@ Image_lines count_intersections(Image img) {
                 p.y = y;
                 //color c = p.c;
                     ///debug only
-                    if (img == img_before_scaling) {intersections_original.push_back(p);}
-                    else {intersections_scaled.push_back(p);}
+                    if (img == img_before_scaling) {result.intersections_original.push_back(p);}
+                    else {result.intersections_scaled.push_back(p);}
 
 
                 intersections_count++;
@@ -73,11 +73,11 @@ Image_lines count_intersections(Image img) {
 
 }
 
-float count_intersections_rate(Image original, Image scaled, int scale) {
+float count_intersections_rate(Image original, Image scaled, int scale, AlgorithmResult& result) {
    // logFile<<"ORIGINAL ";
-    Image_lines original_lines = count_intersections(original);
+    Image_lines original_lines = count_intersections(original, result);
     //logFile<<"SCLAED ";
-    Image_lines scaled_lines = count_intersections(scaled);
+    Image_lines scaled_lines = count_intersections(scaled, result);
     float rate_down = (scaled_lines.down > 0) ? std::min(1.0f, (float)scaled_lines.down / std::max(1.0f,(float)original_lines.down)) : 0.0f;
     float rate_up = (scaled_lines.up > 0) ? std::min(1.0f, (float)scaled_lines.up / std::max(1.0f, (float)original_lines.up)) : 0.0f;
     float rate_intersections = 1.0f;

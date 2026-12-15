@@ -1,8 +1,10 @@
+#include <algorithm>
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include <SDL3/SDL_surface.h>
 
 #include "global.h"
+#include "func.h"
 
 #include <iostream>
 
@@ -39,7 +41,7 @@ inline bool none_eq4(const color& B, const color& A0, const color& A1, const col
 
 
 
-SDL_Surface *scale_mmpx(int scale, Image &mmpx_img) {
+SDL_Surface *scale_mmpx(int scale, Image mmpx_img) {
     //bezpiecznik bo mmpx mozna wykonywac tylko skalowanie x2
     if (scale != 2) scale = 2;
 

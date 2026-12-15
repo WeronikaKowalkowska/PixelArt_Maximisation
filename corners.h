@@ -80,7 +80,7 @@ int scaled_matchMask(Image img, Pixel p, int startX, int startY, const int mask[
 
 
 //wypukłe
-int count_convex(Image img) {
+int count_convex(Image img, AlgorithmResult& result) {
     int count = 0;
     for (int x = 1; x < img.width-1; x++) {
         for (int y = 1; y < img.height-1; y++) {
@@ -91,8 +91,8 @@ int count_convex(Image img) {
                 if (matchMask(img, matrix[1][1], convexMasks[i], c)==1) {
                     count++;
                     ///debug only
-                    if (img == img_before_scaling) convex_original.push_back(img.pixels[y*img.width+(x)]);
-                    else convex_scaled.push_back(img.pixels[y*img.width+(x)]);
+                    if (img == img_before_scaling) result.convex_original.push_back(img.pixels[y*img.width+(x)]);
+                    else result.convex_scaled.push_back(img.pixels[y*img.width+(x)]);
                 }
             }
         }
@@ -100,7 +100,7 @@ int count_convex(Image img) {
     return count;
 }
 
-int count_scaled_convex(Image img) {
+int count_scaled_convex(Image img, AlgorithmResult& result) {
     int count = 0;
      for (int y = 0; y < img.height-6; y++){
         for (int x = 0; x < img.width-6; x++)
@@ -114,8 +114,8 @@ int count_scaled_convex(Image img) {
                 if (scaled_matchMask(img, matrix[0][0],x,y, scaled_convexMasks[i])==1) {
                     count++;
                     ///debug only
-                    if (img == img_before_scaling) convex_original.push_back(img.pixels[y*img.width+(x)]);
-                    else convex_scaled.push_back(img.pixels[y*img.width+(x)]);
+                    if (img == img_before_scaling) result.convex_original.push_back(img.pixels[y*img.width+(x)]);
+                    else result.convex_scaled.push_back(img.pixels[y*img.width+(x)]);
                 }
             }
         }
@@ -126,7 +126,7 @@ int count_scaled_convex(Image img) {
 
 
 //wklęsłe
-int count_concave(Image img) {
+int count_concave(Image img, AlgorithmResult& result) {
     int count = 0;
     for (int x = 1; x < img.width-1; x++) {
         for (int y = 1; y < img.height-1; y++) {
@@ -139,8 +139,8 @@ int count_concave(Image img) {
                 if (matchMask(img, matrix[1][1], concaveMasks[i], c)==1) {
                     count++;
                     ///debug only
-                    if (img == img_before_scaling) concave_original.push_back(img.pixels[y*img.width+(x)]);
-                    else concave_scaled.push_back(img.pixels[y*img.width+(x)]);
+                    if (img == img_before_scaling) result.concave_original.push_back(img.pixels[y*img.width+(x)]);
+                    else result.concave_scaled.push_back(img.pixels[y*img.width+(x)]);
                 }
             }
         }
@@ -148,7 +148,7 @@ int count_concave(Image img) {
     return count;
 }
 
-int count_scaled_concave(Image img) {
+int count_scaled_concave(Image img, AlgorithmResult& result) {
     int count = 0;
     for (int y = 0; y < img.height-6; y++){
         for (int x = 0; x < img.width-6; x++)
@@ -160,8 +160,8 @@ int count_scaled_concave(Image img) {
                 if (scaled_matchMask(img, matrix[0][0],x,y, scaled_concaveMasks[i])==1) {
                     count++;
                     ///debug only
-                    if (img == img_before_scaling) concave_original.push_back(img.pixels[y*img.width+(x)]);
-                    else concave_scaled.push_back(img.pixels[y*img.width+(x)]);
+                    if (img == img_before_scaling) result.concave_original.push_back(img.pixels[y*img.width+(x)]);
+                    else result.concave_scaled.push_back(img.pixels[y*img.width+(x)]);
                 }
             }
         }
@@ -169,12 +169,12 @@ int count_scaled_concave(Image img) {
     return count;
 }
 
-float count_corner_quality_rate(Image original, Image scaled,int scale) {
-    int original_concave = count_concave(original);
-    int scaled_concave = count_scaled_concave(scaled);
+float count_corner_quality_rate(Image original, Image scaled,int scale, AlgorithmResult& result) {
+    int original_concave = count_concave(original, result);
+    int scaled_concave = count_scaled_concave(scaled, result);
     logFile<<"\nCONCAVE original"<<original_concave<<" scaled "<<scaled_concave;
-    int original_convex = count_convex(original);
-    int scaled_convex = count_scaled_convex(scaled);
+    int original_convex = count_convex(original, result);
+    int scaled_convex = count_scaled_convex(scaled, result);
     logFile<<"\nCONVEX original"<<original_convex<<" scaled "<<scaled_convex;
 
     int original_corners = original_concave+original_convex;
