@@ -67,12 +67,25 @@ struct Line {
     int endY;
 };
 
+struct Image_lines {
+    int up;
+    int down;
+    int intersecting;
+};
+
 struct Dot {
     int x;
     int y;
     color c;
     int size_x;
     int size_y;
+};
+
+struct Corners {
+    std::vector<Pixel>concave;
+    std::vector<Pixel>convex;
+    int concave_count;
+    int convex_count;
 };
 
 struct MetricsResult {
@@ -111,8 +124,13 @@ struct AlgorithmResult {
     std::vector<Pixel> convex_original;
     std::vector<Pixel> concave_scaled;
     std::vector<Pixel> convex_scaled;
-    std::vector<Pixel> intersections_original;
-    std::vector<Pixel> intersections_scaled;
+    Image_lines original_intersections;
+    Image_lines scaled_intersections;
+    Corners original_corners;
+    std::vector<Pixel> debug_intersections_original;
+    std::vector<Pixel> debug_intersections_scaled;
+
+    double execution_time_ms = 0.0;
 };
 
 extern std::ofstream logFile;

@@ -12,7 +12,7 @@ static float normalize(float n, float n_min, float n_max) {
     return (n - n_min) / (n_max - n_min);
 }
 
-inline void get_matrix(Pixel matrix[3][3], Image img, int x, int y) {
+inline void get_matrix(Pixel matrix[3][3], Image& img, int x, int y) {
     matrix[1][1] = img.pixels[y * img.width + x];
     matrix[0][0] = img.pixels[(y - 1) * img.width + x - 1];
     matrix[0][1] = img.pixels[(y) * img.width + x - 1];
@@ -24,7 +24,7 @@ inline void get_matrix(Pixel matrix[3][3], Image img, int x, int y) {
     matrix[2][2] = img.pixels[(y + 1) * img.width + x + 1];
 }
 
-inline void get_scaled_matrix(Pixel matrix[6][6], Image img, int x, int y) {
+inline void get_scaled_matrix(Pixel matrix[6][6], Image& img, int x, int y) {
     for (int dx = 0; dx < 4; dx++) {
         for (int dy = 0; dy < 4; dy++)
         {
@@ -44,21 +44,11 @@ bool check_same_color(color c1, color c2) {
 }
 
 std::vector<color> getImagePalette(Image &img) {
-    std::vector<color> palette;
-    for (int i=0; i<img.pixels.size(); i++) {
-        color img_c = img.pixels[i].c;
-        bool is_in_palette = false;
-        for (int j=0; j<palette.size(); j++) {
-            if (check_same_color(img_c, palette[j])) {
-                is_in_palette = true;
-                break;
-            }
-        }
-        if (!is_in_palette) {
-            palette.push_back(img_c);
-        }
+    std::set<color> palette;
+    for (const auto& p : img.pixels) {
+        palette.insert(p.c);
     }
-    return palette;
+    return std::vector<color>(palette.begin(), palette.end());
 }
 
 static bool is_start(Image img, Pixel p, float dir_x, float dir_y) {
@@ -148,7 +138,7 @@ static Line count_line(Image &img, Pixel p1, int dir_x, int dir_y, std::vector<s
             }
 
 //oblicz ilosc schodkow w zaleznosci od pozycji poczatkowej i koncowej
-static void count_diagonal_lines(Image img, std::vector<Line> &lines)
+Image_lines count_diagonal_lines(Image img, std::vector<Line> &lines, std::vector<Pixel>&debug_intersections)
 {
 
     lines.clear();
@@ -158,22 +148,29 @@ static void count_diagonal_lines(Image img, std::vector<Line> &lines)
     std::vector<std::vector<bool>> visitedHorizontal(img.width, std::vector<bool>(img.height, false));
     std::vector<std::vector<bool>> visitedVertical(img.width, std::vector<bool>(img.height, false));
 
+    //std::vector<Line> all_lines;
+    Image_lines img_lines;
+    std::vector<Line> linesDown;
+    std::vector<Line> linesUp;
+    int intersections_count =0;
 
     for (int y = 0; y < img.height; y++) {
         for (int x = 0; x < img.width; x++) {
+
+            // ignorowanie tla
+            if (!is_edge_pixel(img, x, y)) continue;
+
             Pixel p = img.pixels[y * img.width + x];
 
             p.x = x;
             p.y = y;
-
-            // ignorowanie tla
-            if (!is_edge_pixel(img, x, y)) continue;
 
             //dol prawo 1,1
             if (!visitedDownRight[x][y]) {
                 Line l = count_line(img, p, 1, 1, visitedDownRight);
                 if (l.pixels.size() >= MIN_LINE_LENGTH) {
                     lines.push_back(l);
+                    linesDown.push_back(l);
                 }
             }
 
@@ -182,6 +179,7 @@ static void count_diagonal_lines(Image img, std::vector<Line> &lines)
                 Line l = count_line(img, p, -1, 1, visitedDownLeft);
                 if (l.pixels.size() >= MIN_LINE_LENGTH) {
                     lines.push_back(l);
+                    linesUp.push_back(l);
                 }
             }
 
@@ -200,10 +198,160 @@ static void count_diagonal_lines(Image img, std::vector<Line> &lines)
                     lines.push_back(l);
                 }
             }
+        }
+    }
+    for (int x = 1; x < img.width; x++) {
+        for (int y = 1; y < img.height; y++) {
+            if (visitedDownRight[x][y]&&visitedDownLeft[x][y]) {
+                Pixel p = img.pixels[y*img.width + x];
+                p.x = x;
+                p.y = y;
+                //color c = p.c;
+                ///debug only
+                debug_intersections.push_back(p);
+
+                intersections_count++;
+
+            }
+        }
+    }
+    //mamy liczbe lini w dol i w gore i ich czesc wspolna. jak policzyc ile jesli lini w dol i w gore bez czesci wspolnej
+    int down_count = linesDown.size();
+    int up_count = linesUp.size();
+    //logFile<<"down: "<<down_count<<" up: "<<up_count<<" intersections: "<<intersections_count<<std::endl;
+    return Image_lines(up_count,down_count, intersections_count);
+
+}
+
+int matchMask(Image& img, Pixel p, const int mask[3][3], color c)
+{
+    bool match = true;
+    for(int dy=-1; dy<=1; dy++)
+    {
+        for(int dx=-1; dx<=1; dx++)
+        {
+            // +1 -> przesuniecie na indeksy tablicy [0,2]
+            //if (mask[dx+1][dy+1]==-1) continue;
+
+            //if (p.x+dx<0||p.x+dx>=img.width||p.y+dy<0||p.y+dy>=img.height) return 0;
+
+            //if (img.pixels[(p.y+dy)*img.width + (p.x+dx)].c==c &&mask[dx+1][dy+1]==0) match=false;
+            //if (img.pixels[(p.y+dy)*img.width + (p.x+dx)].c==c &&mask[dx+1][dy+1]!=1) continue;
+            bool is_same_color = (img.pixels[(p.y + dy) * img.width + (p.x + dx)].c == c);
+            int m_val = mask[dy + 1][dx + 1]; // [y][x]
+            if (m_val == -1) continue;
+
+            int nx = p.x + dx;
+            int ny = p.y + dy;
+            if (nx < 0 || nx >= img.width || ny < 0 || ny >= img.height) return 0;
+
+            bool same = (img.pixels[ny * img.width + nx].c == c);
+            if (m_val == 1 && !same) return 0; // musi być ten sam kolor
+            if (m_val == 0 && same)  return 0;}
+    }
+    if (match) return 1;
+    else{ return 0;}
+}
+
+int scaled_matchMask(Image& img, Pixel p, int startX, int startY, const int mask[6][6]) {
+    bool match = true;
+    color c;
+    bool has_color = false;
+    for(int dy=-0; dy<6; dy++)
+    {
+        for(int dx=0; dx<6; dx++)
+        {
+
+
+            // +1 -> przesuniecie na indeksy tablicy [0,2]
+            //if (mask[dx][dy]==-1) continue;
+
+            //if (p.x+dx<0||p.x+dx>=img.width||p.y+dy<0||p.y+dy>=img.height) return 0;
+
+            //if (img.pixels[(p.y+dy)*img.width + (p.x+dx)].c==c &&mask[dx+1][dy+1]==0) match=false;
+            //if (img.pixels[(p.y+dy)*img.width + (p.x+dx)].c==c &&mask[dx+1][dy+1]!=1) continue;
+            int m_val = mask[dy][dx]; // [y][x], bez +1!
+            if (m_val == -1) continue;
+
+            // if (match && m_val ==1) c = img.pixels[(startY+dy) * img.width + startX+dx].c;
+
+            int nx = startX + dx;
+            int ny = startY + dy;
+            if (nx < 0 || nx >= img.width || ny < 0 || ny >= img.height) return 0;
+
+            color px_c = img.pixels[ny * img.width + nx].c;
+            if (!has_color && m_val == 1) {
+                c = px_c;
+                has_color = true;
+            }
+            if (has_color) {
+                bool same = (px_c == c);
+                if (m_val == 1 && !same) return 0; // musi być ten sam kolor
+                if (m_val == 0 && same)  return 0; // musi być inny kolor
+            }
 
 
         }
     }
+    if (match) return 1;
+    else{ return 0;}
+}
+
+Corners count_corners(Image img) {
+    // int concave = 0;
+    // int convex = 0;
+    std::vector<Pixel>concave;
+    std::vector<Pixel>convex;
+    for (int x = 1; x < img.width-1; x++) {
+        for (int y = 1; y < img.height-1; y++) {
+            Pixel matrix[3][3];
+            get_matrix(matrix, img, x, y);
+            color c = matrix[1][1].c;
+            for (int i =0;i<4;i++) {
+                if (matchMask(img, matrix[1][1], convexMasks[i], c)==1) {
+                    convex.push_back(img.pixels[y*img.width+(x)]);
+                    ///debug only
+                    //if (img == img_before_scaling) result.convex_original.push_back(img.pixels[y*img.width+(x)]);
+                    //else result.convex_scaled.push_back(img.pixels[y*img.width+(x)]);
+
+                }
+                if (matchMask(img, matrix[1][1], concaveMasks[i], c)==1) {
+                    concave.push_back(img.pixels[y*img.width+(x)]);
+                    ///debug only
+                    //if (img == img_before_scaling) result.concave_original.push_back(img.pixels[y*img.width+(x)]);
+                    //else result.concave_scaled.push_back(img.pixels[y*img.width+(x)]);
+                }
+            }
+        }
+    }
+    return Corners(concave,convex, concave.size(), convex.size());
+}
+
+Corners count_scaled_corners(Image img, AlgorithmResult& result) {
+    std::vector<Pixel>concave;
+    std::vector<Pixel>convex;
+    for (int x = 0; x < img.width-6; x++) {
+        for (int y = 0; y < img.height-6; y++) {
+            Pixel matrix[6][6];
+            get_scaled_matrix(matrix, img, x, y);
+            color c = matrix[1][1].c;
+            for (int i =0;i<4;i++) {
+                if (scaled_matchMask(img, matrix[0][0],x,y, scaled_concaveMasks[i])==1) {
+                    convex.push_back(img.pixels[y*img.width+(x)]);
+                    ///debug only
+                    //if (img == img_before_scaling) result.convex_original.push_back(img.pixels[y*img.width+(x)]);
+                     result.convex_scaled.push_back(img.pixels[y*img.width+(x)]);
+                }
+                if (scaled_matchMask(img, matrix[0][0],x,y, scaled_convexMasks[i])==1) {
+                    concave.push_back(img.pixels[y*img.width+(x)]);
+                    ///debug only
+                    //if (img == img_before_scaling) result.convex_original.push_back(img.pixels[y*img.width+(x)]);
+                     result.convex_scaled.push_back(img.pixels[y*img.width+(x)]);
+                }
+            }
+        }
+    }
+    return Corners(concave,convex, concave.size(), convex.size());
 }
 
 SDL_Surface* image_to_surface(Image &img) {
@@ -289,11 +437,11 @@ void setup_palette_and_lines(AlgorithmResult &result) {
     // p_rate = 1;
     // p_difference = 0;
 
-    result.original_palette = getImagePalette(img_before_scaling);
+    //result.original_palette = getImagePalette(img_before_scaling);
     result.new_palette = getImagePalette(result.scaled_image);
 
-    count_diagonal_lines(img_before_scaling, result.original_lines);
-    count_diagonal_lines(result.scaled_image, result.scaled_lines);
+    //count_diagonal_lines(img_before_scaling, result.original_lines);
+    result.scaled_intersections = count_diagonal_lines(result.scaled_image, result.scaled_lines, result.debug_intersections_scaled);
 }
 
 

@@ -43,17 +43,24 @@ float check_different_size(std::vector<color> original_palette, std::vector<colo
             // policz ile kolorów zostało dodanych
             int new_colors = new_palette.size() - original_palette.size();
             //odejmij dodane kolory z nowej palety
+            std::set<color> orig_set(original_palette.begin(), original_palette.end());
             std::vector<color> filtered_pal;
 
-            for (int i=0; i<new_palette.size(); i++) {
-
-                for (int j=0; j<original_palette.size(); j++) {
-                    if (check_same_color(new_palette[i], original_palette[j])) {
-                        filtered_pal.push_back(new_palette[i]);
-                        break;
-                    }
+            for (const auto& c : new_palette) {
+                if (orig_set.count(c)) {
+                    filtered_pal.push_back(c);
                 }
             }
+
+            // for (int i=0; i<new_palette.size(); i++) {
+            //
+            //     for (int j=0; j<original_palette.size(); j++) {
+            //         if (check_same_color(new_palette[i], original_palette[j])) {
+            //             filtered_pal.push_back(new_palette[i]);
+            //             break;
+            //         }
+            //     }
+            // }
             if (filtered_pal.size() == original_palette.size()) {
                 return check_same_size(original_palette, filtered_pal, result);
             } else {

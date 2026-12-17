@@ -97,11 +97,17 @@ static std::vector<std::future<AlgorithmResult>> futures;
 
 
 MetricsResult calculate_metrics(Image original_img, Image& scaled_img, AlgorithmResult& result) {
+    std::cout << "[" << result.name << "] palette: \n";
     result.metrics.palette = check_palette(original_img, scaled_img, img_scale, result);
+    std::cout << "[" << result.name << "] alphas: \n";
     result.metrics.alpha = count_alphas(original_img, scaled_img, result);
+    std::cout << "[" << result.name << "] diagonals: \n";
     result.metrics.diagonals = count_diagonals_rate(original_img, scaled_img, img_scale, result);
+    std::cout << "[" << result.name << "] intersections: \n";
     result.metrics.intersections = count_intersections_rate(original_img, scaled_img, img_scale, result);
+    std::cout << "[" << result.name << "] thickness: \n";
     result.metrics.thickness = count_thickness_rate(original_img, scaled_img, img_scale, result);
+    std::cout << "[" << result.name << "] corners: \n";
     result.metrics.corners = count_corner_quality_rate(original_img, scaled_img, img_scale, result);
     result.metrics.average = (result.metrics.palette + result.metrics.alpha + result.metrics.diagonals + result.metrics.intersections + result.metrics.thickness + result.metrics.corners) / 6.0f;
     return result.metrics;
@@ -111,11 +117,28 @@ AlgorithmResult process_algorithm(
     const std::string &algorithm_name,
     SDL_Surface* original_surface,
     const Image &original_img,
-    int scale
+    int scale,
+    std::vector<color> o_palette,
+    std::vector<Line> o_lines,
+    std::vector<Pixel> deb_intersections,
+    Image_lines o_intersections,
+    Corners o_corners
     ) {
+
+    auto start_time = std::chrono::steady_clock::now();
+
+    //std::cout << "[" << algorithm_name << "] Start skalowania..." << std::endl;
 
     AlgorithmResult out;
     out.name = algorithm_name;
+
+    out.original_palette = o_palette;
+    out.original_lines = o_lines;
+    out.debug_intersections_original = deb_intersections;
+    out.original_intersections = o_intersections;
+    out.original_corners = o_corners;
+    out.concave_original = o_corners.concave;
+    out.convex_original = o_corners.convex;
 
     if (algorithm_name == "bilinear") {
         SDL_Surface* conv = SDL_ConvertSurface(original_surface, SDL_PIXELFORMAT_RGBA32);
@@ -129,18 +152,30 @@ AlgorithmResult process_algorithm(
         SDL_DestroySurface(conv);
         out.scaled_image = surface_to_image(out.surface);
     } else if (algorithm_name == "mmpx") {
-        out.surface = scale_mmpx(scale, original_img);
+
+        if (scale==4) {
+            SDL_Surface* tmp = scale_mmpx(2, original_img);
+            Image tmp_img = surface_to_image(tmp);
+            out.surface = scale_mmpx(2, tmp_img);
+        }
+        else {
+            out.surface = scale_mmpx(scale, original_img);
+        }
         if (out.surface != nullptr) {
             out.scaled_image = surface_to_image(out.surface);
         }
     }
 
+    //std::cout << "[" << algorithm_name << "] Start setup_palette_and_lines..." << std::endl;
     setup_palette_and_lines(out);
-
+    //std::cout << "[" << algorithm_name << "] Start calculate_metrics (paleta: " << out.new_palette.size() << " kolorow)..." << std::endl;
     out.metrics = calculate_metrics(original_img, out.scaled_image, out);
+    //td::cout << "[" << algorithm_name << "] Zakonczono!" << std::endl;
+    //write_output("bilinear", out.metrics,true);
+    //SDL_SavePNG(out.surface, "bilinear.png");
 
-    write_output("bilinear", out.metrics,true);
-    SDL_SavePNG(out.surface, "bilinear.png");
+    auto end_time = std::chrono::steady_clock::now();
+    out.execution_time_ms = std::chrono::duration<double, std::milli>(end_time - start_time).count();
 
     return out;
 }
@@ -150,6 +185,9 @@ void render() {
 
     ImGuiIO& io = ImGui::GetIO(); (void)io;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;     // Enable Keyboard Controls
+
+    static double longest_thread_time_ms = 0.0;
+    static std::string slowest_algo = "-";
 
     while (!window_done) {
         SDL_Event event;
@@ -202,6 +240,9 @@ void render() {
 
         if (ImGui::Button("Process image" )&&!is_processing&&!filePath.empty()) {
 
+            longest_thread_time_ms = 0.0;
+            slowest_algo = "-";
+
             for (auto& r : completed_results) if (r.surface) SDL_DestroySurface(r.surface);
                 completed_results.clear();
             if (surface_before_scaling) SDL_DestroySurface(surface_before_scaling);
@@ -224,10 +265,18 @@ void render() {
 
                     img_before_scaling = surface_to_image(surface_before_scaling);
 
+                    std::vector<color> original_palette = getImagePalette(img_before_scaling);
+                    std::vector<Line> original_lines;
+                    std::vector<Pixel> debug_intersections;
+                    Image_lines original_intersections = count_diagonal_lines(img_before_scaling, original_lines, debug_intersections);
+                    Corners o_corners = count_corners(img_before_scaling);
+
+                    //std::cout<<"original setup\n";
+
                     futures.clear();
-                    futures.push_back(std::async(std::launch::async, process_algorithm, "bilinear", surface_before_scaling, img_before_scaling, img_scale));
-                    futures.push_back(std::async(std::launch::async, process_algorithm, "nearest",  surface_before_scaling, img_before_scaling, img_scale));
-                    futures.push_back(std::async(std::launch::async, process_algorithm, "mmpx",     surface_before_scaling, img_before_scaling, img_scale));
+                    futures.push_back(std::async(std::launch::async, process_algorithm, "bilinear", surface_before_scaling, img_before_scaling, img_scale, original_palette, original_lines, debug_intersections, original_intersections, o_corners));
+                    futures.push_back(std::async(std::launch::async, process_algorithm, "nearest",  surface_before_scaling, img_before_scaling, img_scale, original_palette, original_lines, debug_intersections, original_intersections, o_corners));
+                    futures.push_back(std::async(std::launch::async, process_algorithm, "mmpx",     surface_before_scaling, img_before_scaling, img_scale, original_palette, original_lines, debug_intersections, original_intersections, o_corners));
                     is_processing = true;
                     has_results = false;
                 }
@@ -257,6 +306,12 @@ void render() {
             if (finished_count == static_cast<int>(futures.size())) {
                 for (size_t i = 0; i < futures.size(); ++i) {
                     AlgorithmResult res_item = futures[i].get();
+
+                    if (res_item.execution_time_ms > longest_thread_time_ms) {
+                        longest_thread_time_ms = res_item.execution_time_ms;
+                        slowest_algo = res_item.name;
+                    }
+
                     write_output(res_item.name, res_item.metrics, i == 0);
 
                     SDL_Texture* tex = nullptr;
@@ -278,8 +333,11 @@ void render() {
         static bool enabled = false;
         ImGui::Checkbox("Generate debug graphics for MMPX?", &enabled);
         ImGui::Separator();
-        ImGui::Text("Obecna klatka: %.2f ms (%.1f FPS)", io.DeltaTime * 1000.0f, io.Framerate);
-        ImGui::Text("Najdluzsza klatka: %.2f ms", maxFrameTime * 1000.0f);
+        if (is_processing) {
+            ImGui::Text("Najdluzszy czas watku: obliczanie...");
+        } else {
+            ImGui::Text("Najdluzszy czas watku: %.2f ms (%s)", longest_thread_time_ms, slowest_algo.c_str());
+        }
 
         ImGui::End();
         if (has_results) {
@@ -288,11 +346,12 @@ void render() {
 
 
             for (auto& res_item : completed_results) {
-                ImGui::BeginChild("Bilinear", ImVec2(child_width, 0), ImGuiChildFlags_Borders);
+                ImGui::SameLine();
+                ImGui::BeginChild(res_item.name.c_str(), ImVec2(child_width, 0), ImGuiChildFlags_Borders);
                 if (res_item.texture!=nullptr) {
                     ImGui::Image((ImTextureID)(intptr_t)res_item.texture, ImVec2(res_item.texture->w, res_item.texture->h));
                 }
-                if (ImGui::TreeNode("Bilinear rate:")) {
+                if (ImGui::TreeNode(res_item.name.c_str())) {
                     ImGui::Text("Palette: %.6f", res_item.metrics.palette);
                     ImGui::Text("Transparency: %.6f", res_item.metrics.alpha);
                     ImGui::Text("Diagonals: %.6f", res_item.metrics.diagonals);
@@ -303,7 +362,7 @@ void render() {
                     ImGui::TreePop();
                 }
                 ImGui::EndChild();
-                ImGui::SameLine();
+
             }
 
             if (enabled) {
@@ -314,8 +373,8 @@ void render() {
                         debug_lines(res_item.scaled_image, res_item.scaled_lines,"lines_resized.png");
                         debug_corners(img_before_scaling, res_item.convex_original, res_item.concave_original, "corners_original.png");
                         debug_corners(res_item.scaled_image, res_item.convex_scaled, res_item.concave_scaled, "corners_resized.png");
-                        debug_intersections(img_before_scaling, res_item.intersections_original, "intersections_original.png");
-                        debug_intersections(res_item.scaled_image, res_item.intersections_scaled, "intersections_scaled.png");
+                        debug_intersections(img_before_scaling, res_item.debug_intersections_original, "intersections_original.png");
+                        debug_intersections(res_item.scaled_image, res_item.debug_intersections_scaled, "intersections_scaled.png");
                         break;
                     }
                 }
