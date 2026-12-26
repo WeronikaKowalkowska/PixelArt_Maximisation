@@ -1,16 +1,16 @@
 {
- "timestamp": "2026-12-17 10:34:24",
+ "timestamp": "2026-12-25 22:16:17",
  "comparisons": [
 {
      "scale_mode": "bilinear",
          "metrics": {
-         "palette": 0.115942,
+         "palette": 0.0689655,
          "transparency": 1,
-         "diagonals": 0.600458,
-         "intersections": 0.666667,
-         "thickness": 0.140063,
-         "corners": 0.726013,
-         "average": 0.541524
+         "diagonals": 0.659241,
+         "intersections": 0.0195556,
+         "thickness": 0.910823,
+         "corners": 0.4375,
+         "average": 0.516014
   }
 }
 ,
@@ -19,23 +19,23 @@
          "metrics": {
          "palette": 1,
          "transparency": 1,
-         "diagonals": 0.526827,
-         "intersections": 0.831765,
-         "thickness": 0.466427,
-         "corners": 0.82516,
-         "average": 0.77503
+         "diagonals": 0.434598,
+         "intersections": 0.0482456,
+         "thickness": 0.838765,
+         "corners": 0.35,
+         "average": 0.611935
   }
 }
 ,
 {
      "scale_mode": "mmpx",
          "metrics": {
-         "palette": 0.917286,
+         "palette": 0.922828,
          "transparency": 1,
-         "diagonals": 0.724683,
-         "intersections": 0.879935,
-         "thickness": 0.668395,
-         "corners": 0.813433,
-         "average": 0.833955
+         "diagonals": 0.540866,
+         "intersections": 0.274603,
+         "thickness": 0.53655,
+         "corners": 0.4375,
+         "average": 0.618724
   }
 }

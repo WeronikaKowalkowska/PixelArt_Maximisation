@@ -101,7 +101,7 @@ float count_thickness_rate(Image original, Image scaled, int img_scales, Algorit
     for(const auto& l : result.original_lines) for (int i =0;i< l.thickness_x.size();i++) total_orig_pixels += l.thickness_x[i];
     for(const auto& l : result.scaled_lines) for (int i =0;i< l.thickness_x.size();i++) total_scaled_pixels += l.thickness_x[i];
 
-    float expected_pixels = total_orig_pixels * img_scales; //tyle pikseli w liniach oczekuje od skalowanego
+    float expected_pixels = total_orig_pixels * img_scales*img_scales; //tyle pikseli w liniach oczekuje od skalowanego
     float pixel_score =  std::abs(expected_pixels - total_scaled_pixels) / expected_pixels; //wylicz stopien bledu na podstawie srednich dlugosci
 
     std::vector<Dot> original_dots;

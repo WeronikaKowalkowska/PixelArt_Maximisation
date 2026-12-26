@@ -76,14 +76,26 @@ float count_intersections_rate(Image original, Image scaled, int scale, Algorith
     Image_lines scaled_lines = result.scaled_intersections;
     float rate_down = (scaled_lines.down > 0) ? std::min(1.0f, (float)scaled_lines.down / std::max(1.0f,(float)original_lines.down)) : 0.0f;
     float rate_up = (scaled_lines.up > 0) ? std::min(1.0f, (float)scaled_lines.up / std::max(1.0f, (float)original_lines.up)) : 0.0f;
+    // float rate_intersections = 1.0f;
+    // if (original_lines.intersecting > 0) {
+    //     float diff = std::abs((float)scaled_lines.intersecting - original_lines.intersecting * scale);
+    //     rate_intersections = std::max(0.0f, 1.0f - (diff / (original_lines.intersecting * scale)));
+    // } else if (scaled_lines.intersecting > 0) {
+    //     std::cout <<"made 0.5\n";
+    //     rate_intersections = 0.5f;
+    // }
+    float expected = (float)original_lines.intersecting;
+    float actual   = (float)scaled_lines.intersecting;
+
     float rate_intersections = 1.0f;
-    if (original_lines.intersecting > 0) {
-        float diff = std::abs((float)scaled_lines.intersecting - original_lines.intersecting * scale);
-        rate_intersections = std::max(0.0f, 1.0f - (diff / (original_lines.intersecting * scale)));
-    } else if (scaled_lines.intersecting > 0) {
+    if (expected > 0.0f) {
+        rate_intersections = std::min(expected, actual) / std::max(expected, actual);
+    } else if (actual > 0.0f) {
         std::cout <<"made 0.5\n";
         rate_intersections = 0.5f;
     }
     //logFile<<"rate_up: "<<rate_up<<" rate_down: "<<rate_down<<" intersections: "<<rate_intersections<<std::endl;
     return (rate_up + rate_down + rate_intersections) / 3.0f;
+
+    
 }

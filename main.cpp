@@ -265,6 +265,9 @@ void render() {
 
                     img_before_scaling = surface_to_image(surface_before_scaling);
 
+                    int tmp = img_scale;
+                    img_scale = 1;
+
                     std::vector<color> original_palette = getImagePalette(img_before_scaling);
                     std::vector<Line> original_lines;
                     std::vector<Pixel> debug_intersections;
@@ -272,6 +275,7 @@ void render() {
                     Corners o_corners = count_corners(img_before_scaling);
 
                     //std::cout<<"original setup\n";
+                    img_scale = tmp;
 
                     futures.clear();
                     futures.push_back(std::async(std::launch::async, process_algorithm, "bilinear", surface_before_scaling, img_before_scaling, img_scale, original_palette, original_lines, debug_intersections, original_intersections, o_corners));
@@ -282,8 +286,9 @@ void render() {
                 }
 
         }
+        if (is_processing||has_results)ImGui::Image((ImTextureID)(intptr_t)input_img_texture, ImVec2(input_img_texture->w, input_img_texture->h));
+
         if (is_processing) {
-            ImGui::Image((ImTextureID)(intptr_t)input_img_texture, ImVec2(input_img_texture->w, input_img_texture->h));
 
             int finished_count = 0;
             for (auto& f : futures) {

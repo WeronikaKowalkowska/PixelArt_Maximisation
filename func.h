@@ -98,6 +98,15 @@ inline bool is_edge_pixel(const Image &img, int x, int y) {
     return false;
 }
 
+bool is_too_close(const std::vector<Pixel>& list, int x, int y, int min_dist) {
+    for (const auto& p : list) {
+        if (std::abs(p.x - x) < min_dist && std::abs(p.y - y) < min_dist) {
+            return true;
+        }
+    }
+    return false;
+}
+
 
 //all calls are unreachable
 static Line count_line(Image &img, Pixel p1, int dir_x, int dir_y, std::vector<std::vector<bool> > &visited) {
@@ -152,7 +161,9 @@ Image_lines count_diagonal_lines(Image img, std::vector<Line> &lines, std::vecto
     Image_lines img_lines;
     std::vector<Line> linesDown;
     std::vector<Line> linesUp;
-    int intersections_count =0;
+    //int intersections_count =0;
+    std::vector<Pixel> unique_intersections;
+
 
     for (int y = 0; y < img.height; y++) {
         for (int x = 0; x < img.width; x++) {
@@ -198,28 +209,27 @@ Image_lines count_diagonal_lines(Image img, std::vector<Line> &lines, std::vecto
                     lines.push_back(l);
                 }
             }
-        }
-    }
-    for (int x = 1; x < img.width; x++) {
-        for (int y = 1; y < img.height; y++) {
-            if (visitedDownRight[x][y]&&visitedDownLeft[x][y]) {
-                Pixel p = img.pixels[y*img.width + x];
-                p.x = x;
-                p.y = y;
-                //color c = p.c;
-                ///debug only
-                debug_intersections.push_back(p);
 
-                intersections_count++;
-
+            if (x!=0&&y!=0) {
+                if (visitedDownRight[x][y]&&visitedDownLeft[x][y]) {
+                   // if (!is_too_close(unique_intersections, x, y, img_scale)) {
+                        Pixel p = img.pixels[y * img.width + x];
+                        p.x = x;
+                        p.y = y;
+                        unique_intersections.push_back(p);
+                        debug_intersections.push_back(p);
+                        //intersections_count++;
+                   // }
+                }
             }
         }
     }
+
     //mamy liczbe lini w dol i w gore i ich czesc wspolna. jak policzyc ile jesli lini w dol i w gore bez czesci wspolnej
     int down_count = linesDown.size();
     int up_count = linesUp.size();
     //logFile<<"down: "<<down_count<<" up: "<<up_count<<" intersections: "<<intersections_count<<std::endl;
-    return Image_lines(up_count,down_count, intersections_count);
+    return Image_lines(up_count,down_count, unique_intersections.size());
 
 }
 
@@ -330,23 +340,24 @@ Corners count_corners(Image img) {
 Corners count_scaled_corners(Image img, AlgorithmResult& result) {
     std::vector<Pixel>concave;
     std::vector<Pixel>convex;
+    int min_dist = img_scale;
     for (int x = 0; x < img.width-6; x++) {
         for (int y = 0; y < img.height-6; y++) {
             Pixel matrix[6][6];
             get_scaled_matrix(matrix, img, x, y);
             color c = matrix[1][1].c;
             for (int i =0;i<4;i++) {
-                if (scaled_matchMask(img, matrix[0][0],x,y, scaled_concaveMasks[i])==1) {
-                    convex.push_back(img.pixels[y*img.width+(x)]);
-                    ///debug only
-                    //if (img == img_before_scaling) result.convex_original.push_back(img.pixels[y*img.width+(x)]);
-                     result.convex_scaled.push_back(img.pixels[y*img.width+(x)]);
-                }
                 if (scaled_matchMask(img, matrix[0][0],x,y, scaled_convexMasks[i])==1) {
-                    concave.push_back(img.pixels[y*img.width+(x)]);
-                    ///debug only
-                    //if (img == img_before_scaling) result.convex_original.push_back(img.pixels[y*img.width+(x)]);
-                     result.convex_scaled.push_back(img.pixels[y*img.width+(x)]);
+                    if (!is_too_close(convex, x, y, min_dist)) {
+                        convex.push_back(img.pixels[y * img.width + x]);
+                        result.convex_scaled.push_back(img.pixels[y * img.width + x]);
+                    }
+                }
+                if (scaled_matchMask(img, matrix[0][0],x,y, scaled_concaveMasks[i])==1) {
+                    if (!is_too_close(concave, x, y, min_dist)) {
+                        concave.push_back(img.pixels[y * img.width + x]);
+                        result.concave_scaled.push_back(img.pixels[y * img.width + x]);
+                    }
                 }
             }
         }

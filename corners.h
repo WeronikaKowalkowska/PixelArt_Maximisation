@@ -119,7 +119,8 @@ float count_corner_quality_rate(Image original, Image scaled,int scale, Algorith
     //blad wzgledny
     float diff = std::abs(all_original - (float)all_scaled) / all_original;
     //logFile<<"diff: "<<diff<<std::endl;
-    float rate = 1.0f - diff ;
+    float rate = std::min((float)all_original, (float)all_scaled) / std::max((float)all_original, (float)all_scaled);
+    //float rate = 1.0f - diff ;
     //logFile<<"rate: "<<rate<<std::endl;
     return std::max(0.0f, std::min(1.0f, rate));
 }
