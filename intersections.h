@@ -96,6 +96,5 @@ float count_intersections_rate(Image original, Image scaled, int scale, Algorith
     }
     //logFile<<"rate_up: "<<rate_up<<" rate_down: "<<rate_down<<" intersections: "<<rate_intersections<<std::endl;
     return (rate_up + rate_down + rate_intersections) / 3.0f;
-
     
 }

@@ -140,9 +140,21 @@ static Line count_line(Image &img, Pixel p1, int dir_x, int dir_y, std::vector<s
         l.endY = curr.y;
         break;
     }
-    int dx = abs(l.endX - l.startX);
-    int dy = abs(l.endY - l.startY);
-    l.stairs = std::gcd(dx, dy);
+    int steps = 0;
+    int prev_dx = 0, prev_dy = 0;
+    bool has_prev = false;
+
+    for (size_t i = 1; i < l.pixels.size(); ++i) {
+        int step_x = l.pixels[i].x - l.pixels[i - 1].x;
+        int step_y = l.pixels[i].y - l.pixels[i - 1].y;
+        if (has_prev && (step_x != prev_dx || step_y != prev_dy)) {
+            steps++;
+        }
+        prev_dx = step_x;
+        prev_dy = step_y;
+        has_prev = true;
+    }
+    l.stairs = steps;
                 return l;
             }
 
