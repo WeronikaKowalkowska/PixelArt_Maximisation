@@ -1,16 +1,16 @@
 {
- "timestamp": "2026-12-25 22:16:17",
+ "timestamp": "2026-12-26 10:41:59",
  "comparisons": [
 {
      "scale_mode": "bilinear",
          "metrics": {
-         "palette": 0.0689655,
+         "palette": 0.115942,
          "transparency": 1,
-         "diagonals": 0.659241,
-         "intersections": 0.0195556,
-         "thickness": 0.910823,
-         "corners": 0.4375,
-         "average": 0.516014
+         "diagonals": 0.600458,
+         "intersections": 0.734073,
+         "thickness": 0.259235,
+         "corners": 0.779318,
+         "average": 0.581504
   }
 }
 ,
@@ -19,23 +19,99 @@
          "metrics": {
          "palette": 1,
          "transparency": 1,
-         "diagonals": 0.434598,
-         "intersections": 0.0482456,
-         "thickness": 0.838765,
-         "corners": 0.35,
-         "average": 0.611935
+         "diagonals": 0.526827,
+         "intersections": 0.77743,
+         "thickness": 0.876931,
+         "corners": 0.754797,
+         "average": 0.822664
   }
 }
 ,
 {
      "scale_mode": "mmpx",
          "metrics": {
-         "palette": 0.922828,
+         "palette": 0.917286,
          "transparency": 1,
-         "diagonals": 0.540866,
-         "intersections": 0.274603,
-         "thickness": 0.53655,
-         "corners": 0.4375,
-         "average": 0.618724
+         "diagonals": 0.724683,
+         "intersections": 0.789198,
+         "thickness": 0.930531,
+         "corners": 0.529851,
+         "average": 0.815258
+  }
+}
+{
+     "scale_mode": "bilinear",
+         "metrics": {
+         "palette": 0.0160971,
+         "transparency": 0.714025,
+         "diagonals": 0.828395,
+         "intersections": 0.741849,
+         "thickness": 0.788523,
+         "corners": 0.630771,
+         "average": 0.619943
+  }
+}
+,
+{
+     "scale_mode": "nearest",
+         "metrics": {
+         "palette": 1,
+         "transparency": 1,
+         "diagonals": 0.583876,
+         "intersections": 0.773477,
+         "thickness": 0.944482,
+         "corners": 0.933396,
+         "average": 0.872539
+  }
+}
+,
+{
+     "scale_mode": "mmpx",
+         "metrics": {
+         "palette": 0.973402,
+         "transparency": 1,
+         "diagonals": 0.601097,
+         "intersections": 0.778379,
+         "thickness": 0.961384,
+         "corners": 0.93371,
+         "average": 0.874662
+  }
+}
+{
+     "scale_mode": "bilinear",
+         "metrics": {
+         "palette": 0.00542632,
+         "transparency": 0.698985,
+         "diagonals": 0.43095,
+         "intersections": 0.0935626,
+         "thickness": 0.589004,
+         "corners": 0.661782,
+         "average": 0.413285
+  }
+}
+,
+{
+     "scale_mode": "nearest",
+         "metrics": {
+         "palette": 1,
+         "transparency": 1,
+         "diagonals": 0.385063,
+         "intersections": 0.0458325,
+         "thickness": 0.952177,
+         "corners": 0.300417,
+         "average": 0.613915
+  }
+}
+,
+{
+     "scale_mode": "mmpx",
+         "metrics": {
+         "palette": 0.966099,
+         "transparency": 1,
+         "diagonals": 0.488812,
+         "intersections": 0.716631,
+         "thickness": 0.976714,
+         "corners": 0.490766,
+         "average": 0.77317
   }
 }

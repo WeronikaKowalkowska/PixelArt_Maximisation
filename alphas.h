@@ -6,54 +6,44 @@
 ///WSPOLCZYNNIK PIKSELI NIEPRZEZROCZYSTYCH
 
 float count_alphas(Image original_image,Image scaled_image, AlgorithmResult& result) {
-    float rate = 1;
-
-
-    for (int i=0;i<result.original_palette.size();i++) {
-        result.original_alphas.push_back(result.original_palette[i].a);
-    }
-    for (int i=0;i<result.new_palette.size();i++) {
-        result.new_alphas.push_back(result.new_palette[i].a);
+    if (result.new_palette.empty()) {
+        return result.original_palette.empty() ? 1.0f : 0.0f;
     }
 
-    int original_count = 0;
-    float original_min = 1;
-    float original_max = 0.1;
-    for (int i = 0;i<result.original_alphas.size();i++) {
-        if (result.original_alphas[i] != 1) {
-            original_count++;
-            if (result.original_alphas[i] <original_min) {
-                original_min = result.original_alphas[i];
-            }
-            if (result.original_alphas[i] >original_max) {
-                original_max = result.original_alphas[i];
-            }
-        }
-        else {
-            original_max = 1;
+    int orig_semi = 0;
+    for (const auto& c : result.original_palette) {
+        if (c.a > 0.0f && c.a < 255.0f) {
+            orig_semi++;
         }
     }
-    float original_rate = result.original_alphas.size()/original_count; //taka jest liczba pikseli nieprzezroczystych w oryginalnej grafice
-    normalize(original_rate, original_min, original_max);
-    int new_count = 0;
-    float new_min = 0.5;
-    float new_max = 0.5;
-    for (int i = 0;i<result.new_alphas.size();i++) {
-        if (result.new_alphas[i] != 1) {
-            new_count++;
-            if (result.new_alphas[i] <new_min) {
-                new_min = result.new_alphas[i];
-            }
-            if (result.new_alphas[i] >new_max) {
-                new_max = result.new_alphas[i];
-            }
-        }
-        else {
-            new_max = 1;
+
+    int new_semi = 0;
+    for (const auto& c : result.new_palette) {
+        if (c.a > 0.0f && c.a < 255.0f) {
+            new_semi++;
         }
     }
-    float new_rate = result.new_alphas.size()/new_count;
-    normalize(new_rate, new_min, new_max);
-    float difference = abs(new_rate - original_rate);
-    return rate - difference;
+    const float orig_size = static_cast<float>(std::max<size_t>(1, result.original_palette.size()));
+    const float new_size  = static_cast<float>(result.new_palette.size());
+
+    // Udział półprzezroczystych kolorów w nowej palecie
+    const float semi_ratio = static_cast<float>(new_semi) / new_size;
+
+    // Przyrost rozmiaru palety (0 dla identycznej lub mniejszej, >0 gdy przybyło kolorów)
+    const float palette_growth = std::max(0.0f, new_size - orig_size) / orig_size;
+
+    if (orig_semi == 0) {
+        if (new_semi == 0) {
+            return 1.0f; // Nearest / MMPX przy binarnej przezroczystości
+        }
+        // Łączymy udział półprzezroczystości z wagą zależną od rozrostu palety
+        const float weight = 1.0f + std::log1p(palette_growth);
+        const float penalty = semi_ratio * weight;
+        return std::clamp(std::exp(-penalty), 0.0f, 1.0f);
+    }
+
+    // Gdy oryginał też miał półprzezroczystość: porównujemy gęstość alfa względem rozmiaru palety
+    const float orig_density = static_cast<float>(orig_semi) / orig_size;
+    const float diff = std::abs(semi_ratio - orig_density) + 0.25f * std::min(1.0f, palette_growth);
+    return std::clamp(std::exp(-diff), 0.0f, 1.0f);
 }
